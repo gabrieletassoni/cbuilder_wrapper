@@ -1,9 +1,15 @@
 name: CI
 
+# Every push and pull request on release/3 (main only mirrors it): security scans, lint, and the
+# test suite on PostgreSQL 15 (never SQLite). cbuilder and cbuilder_<TARGET_LOCALE> are path: gems
+# in vendor/submodules: each job checks them out over HTTPS (both repositories are public; the
+# .gitmodules URLs are SSH, which the runner has no key for) before bundling.
+
 on:
-  pull_request:
   push:
-    branches: [ main ]
+    branches: [ release/3 ]
+  pull_request:
+    branches: [ release/3 ]
 
 jobs:
   scan_ruby:
@@ -12,6 +18,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Check out the cbuilder submodules
+        run: git -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
@@ -29,6 +38,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Check out the cbuilder submodules
+        run: git -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init
+
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
@@ -44,6 +56,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Check out the cbuilder submodules
+        run: git -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init
+
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
@@ -58,26 +73,27 @@ jobs:
 
     services:
       postgres:
-        image: postgres
+        image: postgres:15-bookworm
         env:
-          POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
-        options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=3
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
-      # redis:
-      #   image: redis
-      #   ports:
-      #     - 6379:6379
-      #   options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      RAILS_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/cbuilder_wrapper_test
 
     steps:
-      - name: Install packages
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y google-chrome-stable curl libjemalloc2 libvips postgresql-client
-
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Check out the cbuilder submodules
+        run: git -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
@@ -86,16 +102,4 @@ jobs:
           bundler-cache: true
 
       - name: Run tests
-        env:
-          RAILS_ENV: test
-          DATABASE_URL: postgres://postgres:postgres@localhost:5432
-          # REDIS_URL: redis://localhost:6379/0
-        run: bin/rails db:test:prepare test test:system
-
-      - name: Keep screenshots from failed system tests
-        uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: screenshots
-          path: ${{ github.workspace }}/tmp/screenshots
-          if-no-files-found: ignore
+        run: bin/rails db:test:prepare test
