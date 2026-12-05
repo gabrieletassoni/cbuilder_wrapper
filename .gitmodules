@@ -1,5 +1,5 @@
-[submodule "endor/submodules/cbuilder"]
-	path = endor/submodules/cbuilder
+[submodule "vendor/submodules/cbuilder"]
+	path = vendor/submodules/cbuilder
 	url = git@github.com:gabrieletassoni/cbuilder.git
 	branch = release/3
 [submodule "vendor/submodules/cbuilder_it"]
